@@ -59,6 +59,34 @@ function tratarErro(res, erro) {
   return res.status(500).json({ erro: 'Erro interno no servidor' });
 }
 
+// NOVO (Aula 7): envia notificação para o grupo/chat no Telegram usando token secreto no backend
+async function notificarTelegram(mensagem) {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_CHAT_ID;
+
+  if (!token || !chatId) {
+    return;
+  }
+
+  try {
+    const resposta = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: mensagem,
+      }),
+    });
+
+    if (!resposta.ok) {
+      const detalhe = await resposta.text();
+      console.error(`Falha ao enviar mensagem ao Telegram (${resposta.status}):`, detalhe);
+    }
+  } catch (erro) {
+    console.error('Erro ao conectar com a API do Telegram:', erro.message);
+  }
+}
+
 // READ — GET /pacientes
 app.get('/pacientes', async (req, res) => {
   try {
@@ -92,7 +120,14 @@ app.post('/pacientes', async (req, res) => {
       [nome, email, nascimento, endereco.cep, endereco.logradouro, endereco.cidade, endereco.uf]
     );
 
-    res.status(201).json(resultado.rows[0]);
+    const paciente = resultado.rows[0];
+    const local = paciente.cidade
+      ? `${paciente.cidade}${paciente.uf ? '/' + paciente.uf : ''}`
+      : 'Sem endereço';
+
+    notificarTelegram(`🩺 Novo paciente cadastrado:\nNome: ${paciente.nome}\nE-mail: ${paciente.email}\nLocal: ${local}`);
+
+    res.status(201).json(paciente);
   } catch (erro) {
     tratarErro(res, erro);
   }
@@ -131,7 +166,10 @@ app.put('/pacientes/:id', async (req, res) => {
       return res.status(404).json({ erro: 'Paciente não encontrado' });
     }
 
-    res.json(resultado.rows[0]);
+    const paciente = resultado.rows[0];
+    notificarTelegram(`✏️ Paciente atualizado:\nNome: ${paciente.nome}\nE-mail: ${paciente.email}`);
+
+    res.json(paciente);
   } catch (erro) {
     tratarErro(res, erro);
   }
