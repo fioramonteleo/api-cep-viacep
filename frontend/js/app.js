@@ -1,9 +1,9 @@
 const URL_API =
-  window.location.protocol === 'file:' ||
-  ((window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
-    window.location.port !== '3000')
+  window.location.hostname === 'localhost' ||
+  window.location.hostname === '127.0.0.1' ||
+  window.location.protocol === 'file:'
     ? 'http://localhost:3000/pacientes'
-    : '/pacientes';
+    : 'https://api-cep-viacep.onrender.com/pacientes';
 const URL_VIACEP = 'https://viacep.com.br/ws';
 
 const form = document.getElementById('form-paciente');
